@@ -134,8 +134,6 @@
 
       <label class="f"><div class="lab">Starting depth (BB at level 1)</div>
         <input id="startBB" type="number" inputmode="numeric" value="100" min="10"></label>
-      <label class="f"><div class="lab" id="growthLabel">Blind growth / level: 1.22×</div>
-        <input id="growth" type="range" min="1.1" max="1.6" step="0.01" value="1.22"></label>
     </div>
     <div class="tip" id="modelFeedback"></div>
   </div>
@@ -164,6 +162,10 @@
         <input id="myStack" type="number" inputmode="numeric" placeholder="e.g. 24000"></label>
       <label class="f"><div class="lab">Current level</div>
         <select id="myLevel"></select></label>
+      <label class="f"><div class="lab" id="growthLabel">Blind growth / level: 1.22×</div>
+        <input id="growth" type="range" min="1.1" max="1.6" step="0.01" value="1.22"></label>
+      <label class="f"><div class="lab">Big blind ante from level (0 = none)</div>
+        <input id="anteFrom" type="number" inputmode="numeric" value="1" min="0"></label>
 
       <label class="f" id="fLiveRemaining" style="display:none;"><div class="lab">Players left now</div>
         <input id="liveRemaining" type="number" inputmode="numeric" value="30" min="1"></label>
@@ -300,10 +302,14 @@
     else if(toBust<=Math.max(10,paidSpots*0.5)){ phase="Nearing the money — "+toBust+" to go"; color="#B8860B";
       advice="Flat payout means survival beats chips well before the bubble. Tighten hard, dodge marginal all-ins, and pick only on stacks shorter than you. Don't gamble to build a stack you can't cash."; }
     else { phase=toBust+" from the money"; color="#2F6E8F";
-      advice="Still far from the bubble. Play a normal short-stack accumulation game, but keep watching the count — the fold-it-down zone arrives fast in a survivor."; }
+      advice = (me && me.ratio>=1)
+        ? "Still far from the bubble, and you're above average. Protect the stack: pick spots against shorter stacks, avoid flips with big stacks, and keep watching the count — the fold-it-down zone arrives fast in a survivor."
+        : "Still far from the bubble. Play a normal short-stack accumulation game, but keep watching the count — the fold-it-down zone arrives fast in a survivor."; }
     var sub = left+" left · top "+paidSpots+" paid ("+paidPct.toFixed(0)+"%)"+
       (toBust>0? " · "+toBust+" more must bust" : " · you're already in")+
       (me? " · you hold "+me.bb.toFixed(1)+" BB":"");
+    if(me){ sub += '<br>Orbit costs '+fmt(me.orbitCost)+' ('+fmt(me.row.sb)+' SB + '+fmt(me.row.bb)+' BB'+
+      (me.ante? ' + '+fmt(me.ante)+' BB ante':'')+') · you have <b>'+me.orbits.toFixed(1)+' orbits</b>'; }
     return '<div class="verdict" style="border-left-color:'+color+'">'+
       '<div class="big tnum" style="font-size:20px;color:'+color+'">'+phase+'</div>'+
       '<div class="sub tnum">'+sub+'</div>'+
@@ -316,6 +322,7 @@
     return '<div class="verdict" style="border-left-color:'+z.color+'">'+
       '<div class="big tnum">'+me.bb.toFixed(1)+' BB <span style="font-size:13px;font-weight:500;color:#6B6152">('+z.label+')</span></div>'+
       '<div class="sub tnum">'+me.rel+' of '+fmt(me.row.avgChips)+' — you\'re at '+Math.round(me.ratio*100)+'% of the room\'s average.</div>'+
+      '<div class="sub tnum">Orbit costs '+fmt(me.orbitCost)+(me.ante?' incl. '+fmt(me.ante)+' BB ante':'')+' · you have <b>'+me.orbits.toFixed(1)+' orbits</b></div>'+
       '<div class="adv">'+me.stance+'</div></div>';
   }
 
@@ -333,7 +340,11 @@
     else if(ratio>=1.0) rel="Above the average stack";
     else if(ratio>=0.7) rel="Below the average stack";
     else rel="Well below the average stack";
-    return {bb:bb,ratio:ratio,stance:stance,rel:rel,row:row};
+    var anteFrom = Math.round(num("anteFrom",1,0));
+    var ante = (anteFrom>0 && lvl>=anteFrom) ? row.bb : 0;
+    var orbitCost = row.sb + row.bb + ante;
+    var orbits = s/orbitCost;
+    return {bb:bb,ratio:ratio,stance:stance,rel:rel,row:row,ante:ante,orbitCost:orbitCost,orbits:orbits,stack:s};
   }
 
   function fillSelectPreserve(sel, rows){
@@ -420,6 +431,7 @@
   g("growth").addEventListener("input", render);
   g("anchorLevel").addEventListener("change", render);
   g("myLevel").addEventListener("change", render);
+  g("anteFrom").addEventListener("input", render);
 
   normalizeOnChange("startingStack",100,null,false);
   normalizeOnChange("entrants",2,null,true);
