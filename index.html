@@ -87,7 +87,7 @@
         <thead>
           <tr>
             <th class="l">Lvl</th>
-            <th class="l">Blinds (SB / BB)</th>
+            <th class="l" id="thBlinds">Blinds (SB / BB)</th>
             <th>Left</th>
             <th>Avg stack</th>
             <th>Avg BB</th>
@@ -114,17 +114,23 @@
     </div>
 
     <div class="row" style="margin-top:12px;">
+      <button class="tg on" id="structMaker">$2K Maker</button>
+      <button class="tg" id="structRG">RunGood ladder</button>
+      <button class="tg" id="structCustom">Custom blinds</button>
+    </div>
+
+    <div class="row" style="margin-top:8px;">
       <button class="tg on" id="modeModel">Model → final table</button>
       <button class="tg" id="modeAnchor">Calibrate to a live count</button>
     </div>
 
     <div class="grid">
       <label class="f"><div class="lab">Starting chips</div>
-        <input id="startingStack" type="number" inputmode="numeric" value="10000" min="100" step="100"></label>
+        <input id="startingStack" type="number" inputmode="numeric" value="20000" min="100" step="100"></label>
       <label class="f" id="fEntrants"><div class="lab">Total entrants</div>
         <input id="entrants" type="number" inputmode="numeric" value="100" min="2"></label>
 
-      <label class="f" id="fEndPlayers"><div class="lab">Players left at level 20</div>
+      <label class="f" id="fEndPlayers"><div class="lab">Players left at last level</div>
         <input id="endPlayers" type="number" inputmode="numeric" value="9" min="2"></label>
 
       <label class="f" id="fAnchorLevel" style="display:none;"><div class="lab">At blind level…</div>
@@ -132,8 +138,14 @@
       <label class="f" id="fAnchorLeft" style="display:none;"><div class="lab">…remaining entrants</div>
         <input id="anchorLeft" type="number" inputmode="numeric" value="30" min="2"></label>
 
-      <label class="f"><div class="lab">Starting depth (BB at level 1)</div>
+      <label class="f" id="fStartBB" style="display:none;"><div class="lab">Starting depth (BB at level 1)</div>
         <input id="startBB" type="number" inputmode="numeric" value="100" min="10"></label>
+      <label class="f" id="fGrowth" style="display:none;"><div class="lab" id="growthLabel">Blind growth / level: 1.22×</div>
+        <input id="growth" type="range" min="1.1" max="1.6" step="0.01" value="1.22"></label>
+      <label class="f" id="fBBAnte" style="display:none;"><div class="lab">Big blind ante</div>
+        <select id="bbAnte"><option value="off">Off</option><option value="on">On (ante = BB)</option></select></label>
+      <label class="f" id="fAnteStart"><div class="lab">Ante starts at level</div>
+        <select id="anteStart"></select></label>
     </div>
     <div class="tip" id="modelFeedback"></div>
   </div>
@@ -162,10 +174,6 @@
         <input id="myStack" type="number" inputmode="numeric" placeholder="e.g. 24000"></label>
       <label class="f"><div class="lab">Current level</div>
         <select id="myLevel"></select></label>
-      <label class="f"><div class="lab" id="growthLabel">Blind growth / level: 1.22×</div>
-        <input id="growth" type="range" min="1.1" max="1.6" step="0.01" value="1.22"></label>
-      <label class="f"><div class="lab">Big blind ante from level (0 = none)</div>
-        <input id="anteFrom" type="number" inputmode="numeric" value="1" min="0"></label>
 
       <label class="f" id="fLiveRemaining" style="display:none;"><div class="lab">Players left now</div>
         <input id="liveRemaining" type="number" inputmode="numeric" value="30" min="1"></label>
@@ -182,8 +190,37 @@
 
 <script>
 (function(){
-  var LEVELS = 20;
-  var state = { attritionMode:"model", metric:"bb", payoutMode:"standard" };
+  var GEOM_LEVELS = 20; // levels shown in Custom (geometric) mode
+  var state = { attritionMode:"model", metric:"bb", payoutMode:"survivor", structure:"maker", bbAnte:false };
+
+  // Official RunGood ladder, aligned so L6 = 500/1,000 (BB ante). L1 = 100/200, L2 = 200/300 …
+  var RUNGOOD_SENIORS = [
+    {sb:100,bb:200},{sb:200,bb:300},{sb:200,bb:400},{sb:300,bb:600},
+    {sb:400,bb:800},{sb:500,bb:1000},{sb:600,bb:1200},{sb:800,bb:1600},
+    {sb:1000,bb:2000},{sb:1500,bb:2500},{sb:2000,bb:3000},{sb:2000,bb:4000},
+    {sb:2500,bb:5000},{sb:3000,bb:6000},{sb:4000,bb:8000},{sb:5000,bb:10000},
+    {sb:6000,bb:12000},{sb:8000,bb:16000},{sb:10000,bb:20000},{sb:15000,bb:25000},
+    {sb:15000,bb:30000},{sb:20000,bb:40000},{sb:30000,bb:60000}
+  ];
+
+  // Pennent $2K Maker — SURVIVOR. 20,000 start, 30-min levels, ante = BB from L7.
+  var MAKER = [
+    {sb:100,bb:200},{sb:200,bb:400},{sb:300,bb:600},{sb:400,bb:800},
+    {sb:500,bb:1000},{sb:800,bb:1600},{sb:1000,bb:2000},{sb:1500,bb:3000},
+    {sb:2000,bb:4000},{sb:3000,bb:6000},{sb:4000,bb:8000},{sb:5000,bb:10000},
+    {sb:10000,bb:20000},{sb:15000,bb:30000},{sb:20000,bb:40000},{sb:40000,bb:80000},
+    {sb:50000,bb:100000}
+  ];
+
+  function ladderFor(){
+    if(state.structure==="maker") return MAKER;
+    if(state.structure==="rungood") return RUNGOOD_SENIORS;
+    return null; // custom / geometric
+  }
+  function nLevels(){
+    var L = ladderFor();
+    return L ? L.length : GEOM_LEVELS;
+  }
 
   function niceBlind(x){
     if(x<=2) return 2;
@@ -193,22 +230,33 @@
     return v;
   }
   function survivalRate(c){
+    var N = nLevels();
     if(state.attritionMode==="anchor"){
-      var aL = Math.min(Math.max(2,c.anchorLevel),LEVELS);
+      var aL = Math.min(Math.max(2,c.anchorLevel),N);
       var aLeft = Math.min(Math.max(1,c.anchorLeft),c.entrants);
       return Math.pow(aLeft/c.entrants, 1/(aL-1));
     }
-    return Math.pow(Math.max(1,c.endPlayers)/c.entrants, 1/(LEVELS-1));
+    return Math.pow(Math.max(1,c.endPlayers)/c.entrants, 1/(N-1));
   }
   function buildTable(c){
+    var N = nLevels();
+    var ladder = ladderFor();
     var totalChips = c.entrants*c.startingStack;
     var bb1 = c.startingStack/c.startBB;
     var r = survivalRate(c);
-    var anchorL = Math.min(Math.max(2,c.anchorLevel),LEVELS);
+    var anchorL = Math.min(Math.max(2,c.anchorLevel),N);
     var rows=[], prevBB=0, prevLeft=c.entrants;
-    for(var L=1;L<=LEVELS;L++){
-      var bb = niceBlind(bb1*Math.pow(c.growth,L-1));
-      if(bb<=prevBB){ var step=Math.pow(10,Math.floor(Math.log10(prevBB))-1)*2; bb=prevBB+step; }
+    for(var L=1;L<=N;L++){
+      var sb, bb, ante;
+      var anteActive = L >= c.anteStart;
+      if(ladder){
+        var lv = ladder[Math.min(L-1, ladder.length-1)];
+        sb=lv.sb; bb=lv.bb; ante = anteActive ? bb : 0; // fixed ladder: big blind ante = the BB
+      } else {
+        bb = niceBlind(bb1*Math.pow(c.growth,L-1));
+        if(bb<=prevBB){ var step=Math.pow(10,Math.floor(Math.log10(prevBB))-1)*2; bb=prevBB+step; }
+        sb=bb/2; ante = (state.bbAnte && anteActive) ? bb : 0;
+      }
       prevBB=bb;
       var left;
       if(L===1) left=c.entrants;
@@ -216,7 +264,9 @@
       else left=Math.round(c.entrants*Math.pow(r,L-1));
       left=Math.min(left,prevLeft); left=Math.max(left,2); prevLeft=left;
       var avgChips=totalChips/left, avgBB=avgChips/bb;
-      rows.push({level:L,sb:bb/2,bb:bb,left:left,avgChips:avgChips,avgBB:avgBB});
+      // Cost to fold one full orbit (you post SB once, BB once, and the BB-ante once).
+      var orbitCost = sb + bb + ante;
+      rows.push({level:L,sb:sb,bb:bb,ante:ante,left:left,avgChips:avgChips,avgBB:avgBB,orbitCost:orbitCost});
     }
     return rows;
   }
@@ -243,8 +293,9 @@
       endPlayers: Math.min(entrants, Math.max(2, Math.round(num("endPlayers",9,2)))),
       growth: num("growth",1.22,1.1,1.6),
       startBB: Math.max(10, num("startBB",100,10)),
-      anchorLevel: Math.round(num("anchorLevel",10,2,LEVELS)),
-      anchorLeft: Math.min(entrants, Math.max(2, Math.round(num("anchorLeft",30,2))))
+      anchorLevel: Math.round(num("anchorLevel",10,2,nLevels())),
+      anchorLeft: Math.min(entrants, Math.max(2, Math.round(num("anchorLeft",30,2)))),
+      anteStart: Math.round(num("anteStart",1,1,nLevels()))
     };
   }
 
@@ -255,7 +306,8 @@
     var refA = state.metric==="chips"? c.startingStack : c.startBB;
     maxV = Math.max(maxV, refA)*1.08;
     var minV = 0;
-    function X(l){ return padL + (l-1)/(LEVELS-1)*(W-padL-padR); }
+    var N = nLevels();
+    function X(l){ return padL + (l-1)/(N-1)*(W-padL-padR); }
     function Y(v){ return padT + (1-(v-minV)/(maxV-minV))*(H-padT-padB); }
     var pts = rows.map(function(r,i){ return X(r.level)+","+Y(vals[i]); }).join(" ");
     var s = '<svg viewBox="0 0 '+W+' '+H+'" font-family="'+"var(--mono)"+'">';
@@ -267,7 +319,7 @@
       s+='<text x="'+(padL-6)+'" y="'+(yy+3)+'" font-size="10" fill="#6B6152" text-anchor="end">'+lab+'</text>';
     }
     // x labels
-    for(var L=1;L<=LEVELS;L++){
+    for(var L=1;L<=N;L++){
       if(L===1||L%2===0){
         s+='<text x="'+X(L)+'" y="'+(H-padB+16)+'" font-size="10" fill="#6B6152" text-anchor="middle">'+L+'</text>';
       }
@@ -302,17 +354,14 @@
     else if(toBust<=Math.max(10,paidSpots*0.5)){ phase="Nearing the money — "+toBust+" to go"; color="#B8860B";
       advice="Flat payout means survival beats chips well before the bubble. Tighten hard, dodge marginal all-ins, and pick only on stacks shorter than you. Don't gamble to build a stack you can't cash."; }
     else { phase=toBust+" from the money"; color="#2F6E8F";
-      advice = (me && me.ratio>=1)
-        ? "Still far from the bubble, and you're above average. Protect the stack: pick spots against shorter stacks, avoid flips with big stacks, and keep watching the count — the fold-it-down zone arrives fast in a survivor."
-        : "Still far from the bubble. Play a normal short-stack accumulation game, but keep watching the count — the fold-it-down zone arrives fast in a survivor."; }
+      advice="Still far from the bubble. Play a normal short-stack accumulation game, but keep watching the count — the fold-it-down zone arrives fast in a survivor."; }
     var sub = left+" left · top "+paidSpots+" paid ("+paidPct.toFixed(0)+"%)"+
       (toBust>0? " · "+toBust+" more must bust" : " · you're already in")+
-      (me? " · you hold "+me.bb.toFixed(1)+" BB":"");
-    if(me){ sub += '<br>Orbit costs '+fmt(me.orbitCost)+' ('+fmt(me.row.sb)+' SB + '+fmt(me.row.bb)+' BB'+
-      (me.ante? ' + '+fmt(me.ante)+' BB ante':'')+') · you have <b>'+me.orbits.toFixed(1)+' orbits</b>'; }
+      (me? " · you hold "+me.bb.toFixed(1)+" BB (~"+me.orbits.toFixed(1)+" orbits)":"");
     return '<div class="verdict" style="border-left-color:'+color+'">'+
       '<div class="big tnum" style="font-size:20px;color:'+color+'">'+phase+'</div>'+
       '<div class="sub tnum">'+sub+'</div>'+
+      standBadges(me)+
       '<div class="adv">'+advice+'</div></div>';
   }
 
@@ -321,12 +370,39 @@
     var z=zone(me.bb);
     return '<div class="verdict" style="border-left-color:'+z.color+'">'+
       '<div class="big tnum">'+me.bb.toFixed(1)+' BB <span style="font-size:13px;font-weight:500;color:#6B6152">('+z.label+')</span></div>'+
-      '<div class="sub tnum">'+me.rel+' of '+fmt(me.row.avgChips)+' — you\'re at '+Math.round(me.ratio*100)+'% of the room\'s average.</div>'+
-      '<div class="sub tnum">Orbit costs '+fmt(me.orbitCost)+(me.ante?' incl. '+fmt(me.ante)+' BB ante':'')+' · you have <b>'+me.orbits.toFixed(1)+' orbits</b></div>'+
+      '<div class="sub tnum">'+me.rel+' · avg '+fmt(me.row.avgChips)+' · ≈ '+me.orbits.toFixed(1)+' orbits if you fold</div>'+
+      standBadges(me)+
       '<div class="adv">'+me.stance+'</div></div>';
   }
 
-  function computeMe(rows){
+  // Estimated median ÷ average. Chip stacks in a running tournament are right-skewed
+  // (a few big stacks pull the average up), so the median player sits below the average.
+  // Modeled log-normal: median = average · e^(−σ²/2), with σ rising as the field thins.
+  // σ≈0.9 deep in an event → median ≈ 67% of average and ≈ ⅓ of the field above average,
+  // which matches what daily/weekly-tournament players report (top ~30–35% beat the average).
+  // Calibrated to small daily/weekly fields, NOT giant WSOP-size events.
+  function medianFactor(left, entrants){
+    var f = Math.min(1, Math.max(0.001, left / Math.max(2, entrants))); // fraction of field still in
+    var sigma = 0.9 * Math.pow(1 - f, 0.7);          // spread grows as players bust
+    var kLN = Math.exp(-(sigma * sigma) / 2);         // log-normal median/mean
+    var shortW = Math.min(1, Math.max(0, (6 - left) / 4)); // near heads-up, median → average
+    return kLN * (1 - shortW) + 1.0 * shortW;
+  }
+
+  function standBadges(me){
+    if(!me) return "";
+    function badge(label, pct){
+      var up = pct >= 0, col = up ? "#2E7D53" : "#B23A2E", sign = up ? "+" : "−";
+      return '<span style="display:inline-block;margin-right:14px">'+
+        '<span style="color:'+col+';font-weight:700">'+sign+Math.abs(Math.round(pct))+'%</span>'+
+        ' <span style="color:#6B6152">'+label+'</span></span>';
+    }
+    return '<div class="tnum" style="font-size:13px;margin-top:5px">'+
+      badge("vs average", me.pctAvg) + badge("vs est. median", me.pctMed) +
+      '<span style="color:#8A7C5E;font-size:11px">median ≈ '+fmt(me.median)+'</span></div>';
+  }
+
+  function computeMe(rows, c){
     var s = parseFloat(g("myStack").value);
     if(!isFinite(s)||s<=0) return null;
     var lvl = parseInt(g("myLevel").value,10)||1;
@@ -340,11 +416,18 @@
     else if(ratio>=1.0) rel="Above the average stack";
     else if(ratio>=0.7) rel="Below the average stack";
     else rel="Well below the average stack";
-    var anteFrom = Math.round(num("anteFrom",1,0));
-    var ante = (anteFrom>0 && lvl>=anteFrom) ? row.bb : 0;
-    var orbitCost = row.sb + row.bb + ante;
-    var orbits = s/orbitCost;
-    return {bb:bb,ratio:ratio,stance:stance,rel:rel,row:row,ante:ante,orbitCost:orbitCost,orbits:orbits,stack:s};
+    var orbits = s / row.orbitCost; // full rounds you can fold and survive (includes antes)
+    // Average/median basis: use the live count in survivor mode, the model's projection otherwise.
+    var totalChips = c.entrants * c.startingStack;
+    var leftEff = state.payoutMode==="survivor"
+      ? Math.max(1, Math.round(num("liveRemaining",30,1)))
+      : row.left;
+    var avgEff = totalChips / leftEff;
+    var median = avgEff * medianFactor(leftEff, c.entrants);
+    var pctAvg = (s/avgEff - 1) * 100;
+    var pctMed = (s/median - 1) * 100;
+    return {bb:bb,ratio:ratio,stance:stance,rel:rel,row:row,orbits:orbits,
+            median:median,pctAvg:pctAvg,pctMed:pctMed};
   }
 
   function fillSelectPreserve(sel, rows){
@@ -354,31 +437,42 @@
     if(cur) sel.value = cur;
     if(!sel.value) sel.value = rows[0].level;
   }
-  function fillAnchorLevels(sel){
-    if(sel.options.length) return;
+  function fillLevelOptions(sel, from, def){
+    var N = nLevels();
+    var cur = parseInt(sel.value,10);
     var h="";
-    for(var n=2;n<=LEVELS;n++) h+='<option value="'+n+'">Level '+n+'</option>';
-    sel.innerHTML=h; sel.value=10;
+    for(var n=from;n<=N;n++) h+='<option value="'+n+'">Level '+n+'</option>';
+    sel.innerHTML=h;
+    sel.value = (cur && cur>=from && cur<=N) ? cur : Math.min(def,N);
   }
+  function fillAnchorLevels(sel){ fillLevelOptions(sel, 2, 10); }
+  function fillAnteStart(sel){ fillLevelOptions(sel, 1, 1); }
 
   function render(){
     var c = cfg();
     var rows = buildTable(c);
 
     // meta
-    var meta = fmt(c.startingStack)+" start · "+c.entrants+" entrants<br>"+LEVELS+" levels · avg = total chips ÷ players left";
+    var anteOn = rows[0].ante > 0;
+    var struct = state.structure==="maker" ? "$2K Maker"
+               : state.structure==="rungood" ? "RunGood ladder"
+               : (nLevels()+" levels");
+    var meta = fmt(c.startingStack)+" start · "+c.entrants+" entrants<br>"+struct+
+      (anteOn ? " · BB ante" : "")+" · avg = total chips ÷ players left";
     if(state.payoutMode==="survivor"){
       var ps = Math.max(1,Math.min(c.entrants,Math.round(num("paidSpots",15,1))));
       meta += '<br><span style="color:#B23A2E;font-weight:700">Survivor · pays top '+ps+' ('+(ps/c.entrants*100).toFixed(0)+'%)</span>';
     }
     g("meta").innerHTML = meta;
+    g("thBlinds").textContent = anteOn ? "Blinds (SB / BB · ante)" : "Blinds (SB / BB)";
 
     // table
     var tb="";
     rows.forEach(function(r){
       var z=zone(r.avgBB);
+      var anteTxt = r.ante>0 ? ' <span style="color:#8A7C5E">('+fmt(r.ante)+')</span>' : '';
       tb+='<tr><td class="l" style="font-weight:700">'+r.level+'</td>'+
-        '<td class="l">'+fmt(r.sb)+' / '+fmt(r.bb)+'</td>'+
+        '<td class="l">'+fmt(r.sb)+' / '+fmt(r.bb)+anteTxt+'</td>'+
         '<td>'+r.left+'</td>'+
         '<td style="font-weight:500">'+fmt(r.avgChips)+'</td>'+
         '<td style="font-weight:700">'+r.avgBB.toFixed(1)+'</td>'+
@@ -391,7 +485,7 @@
     var surv = survivalRate(c), bustPct=(1-surv)*100, projEnd=rows[rows.length-1].left;
     if(state.attritionMode==="anchor"){
       g("modelFeedback").innerHTML = "Anchored to your read: that pace is ≈ <b>"+bustPct.toFixed(0)+
-        "% busting per level</b>, projecting <b>~"+projEnd+" left by level 20</b>. Drop in a live count mid-event and every row re-fits to it.";
+        "% busting per level</b>, projecting <b>~"+projEnd+" left by level "+nLevels()+"</b>. Drop in a live count mid-event and every row re-fits to it.";
     } else {
       g("modelFeedback").innerHTML = "Tip: the <b>Avg BB</b> column doesn't move when you change the starting chips — depth is buy-in-invariant once the blinds scale with the stack. Slower growth keeps the final table deep; faster growth is turbo-shallow.";
     }
@@ -399,12 +493,13 @@
     // selects
     fillSelectPreserve(g("myLevel"), rows);
     fillAnchorLevels(g("anchorLevel"));
+    fillAnteStart(g("anteStart"));
 
     // chart
     drawChart(rows,c);
 
     // verdict
-    var me = computeMe(rows);
+    var me = computeMe(rows, c);
     if(state.payoutMode==="survivor"){ g("verdict").innerHTML = survivorVerdict(c, me); }
     else { g("verdict").innerHTML = standardVerdict(me); }
 
@@ -431,7 +526,6 @@
   g("growth").addEventListener("input", render);
   g("anchorLevel").addEventListener("change", render);
   g("myLevel").addEventListener("change", render);
-  g("anteFrom").addEventListener("input", render);
 
   normalizeOnChange("startingStack",100,null,false);
   normalizeOnChange("entrants",2,null,true);
@@ -489,7 +583,48 @@
   g("payStandard").onclick=function(){setPayout("standard");};
   g("paySurvivor").onclick=function(){setPayout("survivor");};
 
-  render();
+  function updateAnteVisibility(){
+    var show = state.structure==="maker" || state.structure==="rungood" || state.bbAnte;
+    g("fAnteStart").style.display = show ? "" : "none";
+  }
+
+  function setStructure(s){
+    state.structure=s;
+    g("structMaker").classList.toggle("on",s==="maker");
+    g("structRG").classList.toggle("on",s==="rungood");
+    g("structCustom").classList.toggle("on",s==="custom");
+    var fixed = (s==="maker" || s==="rungood"); // fixed ladder — geometric knobs don't apply
+    g("fStartBB").style.display = fixed?"none":"";
+    g("fGrowth").style.display = fixed?"none":"";
+    g("fBBAnte").style.display = fixed?"none":"";
+    if(s==="maker"){
+      g("startingStack").value = 20000;
+      g("anteStart").value = 7;          // $2K Maker: antes begin at level 7
+      // it's a survivor — default the stance panel to flat-payout logic
+      state.payoutMode = "survivor";
+      g("payStandard").classList.remove("on");
+      g("paySurvivor").classList.add("on");
+      g("fLiveRemaining").style.display = "";
+      g("fPaidSpots").style.display = "";
+      g("fPaidPct").style.display = "";
+    } else if(s==="rungood"){
+      g("anteStart").value = 1;          // generic RunGood ladder: antes from L1
+    }
+    updateAnteVisibility();
+    render();
+  }
+  g("structMaker").onclick=function(){setStructure("maker");};
+  g("structCustom").onclick=function(){setStructure("custom");};
+  g("structRG").onclick=function(){setStructure("rungood");};
+
+  g("bbAnte").addEventListener("change", function(){
+    state.bbAnte = g("bbAnte").value === "on";
+    updateAnteVisibility();
+    render();
+  });
+  g("anteStart").addEventListener("change", render);
+
+  setStructure("maker"); // default preset; configures survivor + ante-start + stack, then renders
 })();
 </script>
 </body>
