@@ -114,7 +114,7 @@
     </div>
 
     <label class="f" style="margin-top:12px;display:block;">
-      <div class="lab">Event</div>
+      <div class="lab">Event <span style="color:#8A7C5E;font-weight:400">— ranked ↓ most to least skill-favorable</span></div>
       <select id="eventSelect"></select>
     </label>
 
@@ -224,17 +224,19 @@
     [4000,8000],[6000,12000],[8000,16000],[10000,20000],[15000,30000],[25000,50000],
     [50000,100000],[100000,200000],[200000,400000],[300000,600000]]);
 
-  // Events, ALPHABETICAL by name. anteStart: level antes begin (999 = no ante). survivor: flat payout.
+  // Events, ranked MOST → LEAST skill-favorable (deeper start + longer levels + gradual
+  // ladder = more skill; turbo/shallow = more variance). anteStart: level antes begin
+  // (999 = no ante). survivor: flat payout.
   var EVENTS = [
-    {key:"blackchip", name:"Black Chip Bounty", ladder:LAD_210,      start:20000, anteStart:5,   survivor:false},
-    {key:"crazy",     name:"Crazy Pineapple",   ladder:LAD_101,      start:10000, anteStart:999, survivor:false},
-    {key:"deep",      name:"Deepstack",         ladder:LAD_DEEP,     start:25000, anteStart:1,   survivor:false},
-    {key:"dblbounty", name:"Double Bounty",     ladder:LAD_210,      start:20000, anteStart:5,   survivor:false},
-    {key:"dblstack",  name:"Double Stack",      ladder:LAD_DBLSTACK, start:20000, anteStart:1,   survivor:false},
-    {key:"kmaker",    name:"K Maker",           ladder:LAD_210,      start:20000, anteStart:7,   survivor:true },
     {key:"megastack", name:"Mega Stack",        ladder:LAD_MEGA,     start:30000, anteStart:1,   survivor:false},
+    {key:"deep",      name:"Deepstack",         ladder:LAD_DEEP,     start:25000, anteStart:1,   survivor:false},
     {key:"minimega",  name:"Mini Mega",         ladder:LAD_MEGA,     start:30000, anteStart:1,   survivor:false},
+    {key:"dblstack",  name:"Double Stack",      ladder:LAD_DBLSTACK, start:20000, anteStart:1,   survivor:false},
+    {key:"dblbounty", name:"Double Bounty",     ladder:LAD_210,      start:20000, anteStart:5,   survivor:false},
+    {key:"blackchip", name:"Black Chip Bounty", ladder:LAD_210,      start:20000, anteStart:5,   survivor:false},
+    {key:"kmaker",    name:"K Maker",           ladder:LAD_210,      start:20000, anteStart:7,   survivor:true },
     {key:"mulligan",  name:"Mulligan",          ladder:LAD_101,      start:20000, anteStart:999, survivor:false},
+    {key:"crazy",     name:"Crazy Pineapple",   ladder:LAD_101,      start:10000, anteStart:999, survivor:false},
     {key:"nlhbounty", name:"NLH Bounty",        ladder:LAD_101,      start:10000, anteStart:999, survivor:false},
     {key:"turbo",     name:"NLH Turbo",         ladder:LAD_101,      start:10000, anteStart:999, survivor:false}
   ];
